@@ -13,11 +13,16 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-product_titles_df = pd.read_csv(r"C:\Users\anjali\Downloads\AI-Sales-Call-Assistant--main (1)\AI-Sales-Call-Assistant--main\data\recommendations.csv")
+import os
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+
+product_titles_df = pd.read_csv(os.path.join(DATA_DIR, "recommendations.csv"))
 product_titles = product_titles_df['product_title'].tolist()
 
-product_recommender = ProductRecommender(r"C:\Users\anjali\Downloads\AI-Sales-Call-Assistant--main (1)\AI-Sales-Call-Assistant--main\data\recommendations.csv")
-objection_handler = ObjectionHandler(r"C:\Users\anjali\Downloads\AI-Sales-Call-Assistant--main (1)\AI-Sales-Call-Assistant--main\data\objections.csv")
+product_recommender = ProductRecommender(os.path.join(DATA_DIR, "recommendations.csv"))
+objection_handler = ObjectionHandler(os.path.join(DATA_DIR, "objections.csv"))
 
 model = SentenceTransformer('all-MiniLM-L6-v2')
 
@@ -85,16 +90,22 @@ def is_valid_input(text):
 def is_relevant_sentiment(sentiment_score):
     return sentiment_score > 0.4
 
-def calculate_overall_sentiment(sentiment_scores):
-    if sentiment_scores:
-        average_sentiment = sum(sentiment_scores) / len(sentiment_scores)
-        overall_sentiment = (
-            "POSITIVE" if average_sentiment > 0 else
-            "NEGATIVE" if average_sentiment < 0 else
-            "NEUTRAL"
-        )
+def calculate_overall_sentiment(transcribed_chunks):
+    """
+    transcribed_chunks: list of (text, sentiment_label, score) tuples
+    """
+    if not transcribed_chunks:
+        return "NEUTRAL"
+
+    positive_score = sum(score for _, label, score in transcribed_chunks if label == "POSITIVE")
+    negative_score = sum(score for _, label, score in transcribed_chunks if label == "NEGATIVE")
+
+    if positive_score > negative_score:
+        return "POSITIVE"
+    elif negative_score > positive_score:
+        return "NEGATIVE"
     else:
-        overall_sentiment = "NEUTRAL"
+        return "NEUTRAL"
     return overall_sentiment
 
 def real_time_analysis():
@@ -154,7 +165,7 @@ def real_time_analysis():
             except Exception as e:
                 st.error(f"Error during processing: {e}")
 
-        overall_sentiment = calculate_overall_sentiment(sentiment_scores)
+        overall_sentiment = calculate_overall_sentiment(transcribed_chunks)
         call_summary = generate_comprehensive_summary(transcribed_chunks)
         
         st.subheader("Conversation Summary:")
